@@ -628,6 +628,7 @@ fn create_validation_pipeline(
                 ),
             ]),
             zero_initialize_workgroup_memory: false,
+            metal_strict_math: false,
         },
         cache: None,
     };

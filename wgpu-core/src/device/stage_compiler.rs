@@ -68,6 +68,7 @@ pub(super) struct CompiledStage<'a> {
     pub entry_point: String,
     constants: Cow<'a, naga::back::PipelineConstants>,
     zero_initialize_workgroup_memory: bool,
+    metal_strict_math: bool,
 }
 
 /// A `wgpu_hal` shader module, either owned or borrowed.
@@ -242,9 +243,13 @@ impl<'d> StageCompiler<'d> {
                     // The overrides have already been applied.
                     constants: Cow::Owned(Default::default()),
                     zero_initialize_workgroup_memory: desc.zero_initialize_workgroup_memory,
+                    metal_strict_math: desc.metal_strict_math,
                 })
             }
             ShaderModuleState::Passthrough { ref raw, .. } => {
+                if desc.metal_strict_math && self.device.backend() == wgt::Backend::Metal {
+                    return Err(CreatePipelineError::StrictMathPassthrough);
+                }
                 if let validation::BindingLayoutSource::Derived(_) = self.resources.layout {
                     return Err(CreatePipelineError::Implicit(
                         pipeline::ImplicitLayoutError::Passthrough(stage_bit),
@@ -255,6 +260,7 @@ impl<'d> StageCompiler<'d> {
                     entry_point,
                     constants: Cow::Borrowed(&desc.constants),
                     zero_initialize_workgroup_memory: desc.zero_initialize_workgroup_memory,
+                    metal_strict_math: desc.metal_strict_math,
                 })
             }
         }
@@ -272,6 +278,7 @@ impl CompiledStage<'_> {
             entry_point: &self.entry_point,
             constants: &self.constants,
             zero_initialize_workgroup_memory: self.zero_initialize_workgroup_memory,
+            metal_strict_math: self.metal_strict_math,
         }
     }
 }

@@ -376,6 +376,7 @@ impl ValidationPipeline {
                 entry_point: "main",
                 constants: &Default::default(),
                 zero_initialize_workgroup_memory: false,
+                metal_strict_math: false,
             },
             cache: None,
         };

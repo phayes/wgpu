@@ -267,6 +267,7 @@ impl<A: hal::Api> Example<A> {
                     entry_point: "vs_main",
                     constants: &constants,
                     zero_initialize_workgroup_memory: true,
+                    metal_strict_math: false,
                 },
                 vertex_buffers: &[],
             },
@@ -275,6 +276,7 @@ impl<A: hal::Api> Example<A> {
                 entry_point: "fs_main",
                 constants: &constants,
                 zero_initialize_workgroup_memory: true,
+                metal_strict_math: false,
             }),
             primitive: wgpu_types::PrimitiveState {
                 topology: wgpu_types::PrimitiveTopology::TriangleStrip,

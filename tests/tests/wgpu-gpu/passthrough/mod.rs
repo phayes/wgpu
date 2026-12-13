@@ -41,33 +41,47 @@ fn test_with_module(ctx: TestingContext, vertex: wgpu::ShaderModule, fragment: w
             bind_group_layouts: &[],
             immediate_size: 0,
         });
-    let _pipeline = ctx
-        .device
-        .create_render_pipeline(&RenderPipelineDescriptor {
-            label: None,
-            layout: Some(&layout),
-            vertex: VertexState {
-                module: &vertex,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: MultisampleState::default(),
-            fragment: Some(FragmentState {
-                module: &fragment,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba8Unorm,
-                    blend: None,
-                    write_mask: ColorWrites::all(),
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+    let mut desc = RenderPipelineDescriptor {
+        label: None,
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: &vertex,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: MultisampleState::default(),
+        fragment: Some(FragmentState {
+            module: &fragment,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(ColorTargetState {
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                blend: None,
+                write_mask: ColorWrites::all(),
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    };
+    let _pipeline = ctx.device.create_render_pipeline(&desc);
+    if ctx.adapter_info.backend == wgpu::Backend::Metal {
+        for vertex_only in [true, false] {
+            desc.vertex.compilation_options.metal_strict_math = vertex_only;
+            desc.fragment
+                .as_mut()
+                .unwrap()
+                .compilation_options
+                .metal_strict_math = !vertex_only;
+            wgpu_test::fail(
+                &ctx.device,
+                || ctx.device.create_render_pipeline(&desc),
+                Some("Metal strict math cannot be applied to a passthrough shader"),
+            );
+        }
+    }
 }
 
 fn metal_source() -> Cow<'static, str> {

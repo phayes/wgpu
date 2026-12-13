@@ -17,13 +17,13 @@ use objc2_metal::{
     MTLComputePipelineDescriptor, MTLComputePipelineState, MTLCounterSampleBufferDescriptor,
     MTLCounterSet, MTLDepthClipMode, MTLDepthStencilDescriptor, MTLDevice, MTLFunction,
     MTLIndirectAccelerationStructureInstanceDescriptor, MTLLanguageVersion, MTLLibrary,
-    MTLMeshRenderPipelineDescriptor, MTLMutability, MTLPackedFloat3, MTLPackedFloat4x3,
-    MTLPipelineBufferDescriptorArray, MTLPipelineOption, MTLPixelFormat, MTLPrimitiveTopologyClass,
-    MTLRenderPipelineColorAttachmentDescriptorArray, MTLRenderPipelineDescriptor, MTLResource,
-    MTLResourceID, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerDescriptor,
-    MTLSamplerMipFilter, MTLSamplerState, MTLSize, MTLStencilDescriptor, MTLStorageMode,
-    MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage, MTLTriangleFillMode,
-    MTLVertexDescriptor, MTLVertexStepFunction,
+    MTLMathFloatingPointFunctions, MTLMathMode, MTLMeshRenderPipelineDescriptor, MTLMutability,
+    MTLPackedFloat3, MTLPackedFloat4x3, MTLPipelineBufferDescriptorArray, MTLPipelineOption,
+    MTLPixelFormat, MTLPrimitiveTopologyClass, MTLRenderPipelineColorAttachmentDescriptorArray,
+    MTLRenderPipelineDescriptor, MTLResource, MTLResourceID, MTLResourceOptions,
+    MTLSamplerAddressMode, MTLSamplerDescriptor, MTLSamplerMipFilter, MTLSamplerState, MTLSize,
+    MTLStencilDescriptor, MTLStorageMode, MTLTexture, MTLTextureDescriptor, MTLTextureType,
+    MTLTextureUsage, MTLTriangleFillMode, MTLVertexDescriptor, MTLVertexStepFunction,
 };
 use wgpu_sync::{Condvar, CondvarMutex};
 
@@ -168,8 +168,18 @@ pub(super) fn compile_msl_library(
     device: &ProtocolObject<dyn MTLDevice>,
     msl_version: MTLLanguageVersion,
     enable_logging: bool,
+    strict_math: bool,
     source: &str,
 ) -> Result<Retained<ProtocolObject<dyn MTLLibrary>>, Retained<NSError>> {
+    let options = msl_compile_options(msl_version, enable_logging, strict_math);
+    device.newLibraryWithSource_options_error(&NSString::from_str(source), Some(&options))
+}
+
+fn msl_compile_options(
+    msl_version: MTLLanguageVersion,
+    enable_logging: bool,
+    strict_math: bool,
+) -> Retained<MTLCompileOptions> {
     let options = MTLCompileOptions::new();
     options.setLanguageVersion(msl_version);
 
@@ -178,12 +188,28 @@ pub(super) fn compile_msl_library(
         options.setPreserveInvariance(true);
     }
 
+    if strict_math {
+        if available!(
+            macos = 15.0,
+            ios = 18.0,
+            tvos = 18.0,
+            watchos = 11.0,
+            visionos = 2.0
+        ) {
+            options.setMathMode(MTLMathMode::Safe);
+            options.setMathFloatingPointFunctions(MTLMathFloatingPointFunctions::Precise);
+        } else {
+            #[allow(deprecated)]
+            options.setFastMathEnabled(false);
+        }
+    }
+
     // Shader logging (`debugPrintf`) is only wanted for user shaders.
     if enable_logging {
         options.setEnableLogging(true);
     }
 
-    device.newLibraryWithSource_options_error(&NSString::from_str(source), Some(&options))
+    options
 }
 
 impl super::Device {
@@ -300,6 +326,7 @@ impl super::Device {
                     &self.shared.device,
                     self.shared.private_caps.msl_version,
                     self.shared.use_debug_printf.load(atomic::Ordering::Relaxed),
+                    stage.metal_strict_math,
                     &source,
                 )
                 .map_err(|err| {
@@ -396,6 +423,12 @@ impl super::Device {
                 })
             }
             ShaderModuleSource::Passthrough(ref shader) => {
+                if stage.metal_strict_math {
+                    return Err(crate::PipelineError::Linkage(
+                        map_naga_stage(naga_stage),
+                        "Metal strict math cannot be applied to a passthrough shader".into(),
+                    ));
+                }
                 let size = shader.num_workgroups[stage.entry_point];
                 Ok(CompiledShader {
                     library: shader.library.clone(),
@@ -2032,33 +2065,13 @@ impl crate::Device for super::Device {
         autoreleasepool(|_| {
             let descriptor = MTLComputePipelineDescriptor::new();
 
-            let module = desc.stage.module;
-            let cs = if let ShaderModuleSource::Passthrough(passthrough_desc) = &module.source {
-                let size = passthrough_desc.num_workgroups[desc.stage.entry_point];
-                CompiledShader {
-                    library: passthrough_desc.library.clone(),
-                    function: passthrough_desc
-                        .library
-                        .newFunctionWithName(&NSString::from_str(desc.stage.entry_point))
-                        .ok_or(crate::PipelineError::EntryPoint(naga::ShaderStage::Compute))?,
-                    wg_size: MTLSize {
-                        width: size.0 as usize,
-                        height: size.1 as usize,
-                        depth: size.2 as usize,
-                    },
-                    wg_memory_sizes: vec![],
-                    sized_bindings: vec![],
-                    immutable_buffer_mask: 0,
-                }
-            } else {
-                self.load_shader(
-                    &desc.stage,
-                    &[],
-                    desc.layout,
-                    MTLPrimitiveTopologyClass::Unspecified,
-                    naga::ShaderStage::Compute,
-                )?
-            };
+            let cs = self.load_shader(
+                &desc.stage,
+                &[],
+                desc.layout,
+                MTLPrimitiveTopologyClass::Unspecified,
+                naga::ShaderStage::Compute,
+            )?;
 
             descriptor.setComputeFunction(Some(&cs.function));
 
@@ -2380,5 +2393,38 @@ impl crate::Device for super::Device {
         // TODO: see https://github.com/gfx-rs/wgpu/issues/7460
 
         Ok(())
+    }
+}
+
+#[test]
+fn strict_math_is_opt_in_per_library() {
+    let version = MTLLanguageVersion::Version2_0;
+    let baseline = MTLCompileOptions::new();
+    baseline.setLanguageVersion(version);
+    let strict = msl_compile_options(version, false, true);
+    let default = msl_compile_options(version, false, false);
+    if available!(
+        macos = 15.0,
+        ios = 18.0,
+        tvos = 18.0,
+        watchos = 11.0,
+        visionos = 2.0
+    ) {
+        assert_eq!(strict.mathMode(), MTLMathMode::Safe);
+        assert_eq!(
+            strict.mathFloatingPointFunctions(),
+            MTLMathFloatingPointFunctions::Precise
+        );
+        assert_eq!(default.mathMode(), baseline.mathMode());
+        assert_eq!(
+            default.mathFloatingPointFunctions(),
+            baseline.mathFloatingPointFunctions()
+        );
+    } else {
+        #[allow(deprecated)]
+        {
+            assert!(!strict.fastMathEnabled());
+            assert_eq!(default.fastMathEnabled(), baseline.fastMathEnabled());
+        }
     }
 }

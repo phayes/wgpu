@@ -450,6 +450,9 @@ pub struct ProgrammableStageDescriptor<'a, SM = Arc<ShaderModule>> {
     /// zeroed. However, initialization does impose some overhead, and
     /// non-browser applications may not need it.
     pub zero_initialize_workgroup_memory: bool,
+    /// Request safe arithmetic and precise functions on Metal.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub metal_strict_math: bool,
 }
 
 #[derive(Clone, Debug, Error)]
@@ -457,6 +460,8 @@ pub struct ProgrammableStageDescriptor<'a, SM = Arc<ShaderModule>> {
 pub enum CreatePipelineError {
     #[error(transparent)]
     Device(#[from] DeviceError),
+    #[error("Metal strict math cannot be applied to a passthrough shader")]
+    StrictMathPassthrough,
     #[error("Unable to derive an implicit layout")]
     Implicit(#[from] ImplicitLayoutError),
     #[error("Error matching {stage:?} shader requirements against the pipeline")]
@@ -580,7 +585,7 @@ impl WebGpuError for CreatePipelineError {
             Self::Implicit(e) => e.webgpu_error_type(),
             Self::Stage { error: e, .. } => e.webgpu_error_type(),
             Self::Internal { .. } => ErrorType::Internal,
-            Self::PipelineConstants { .. } => ErrorType::Validation,
+            Self::PipelineConstants { .. } | Self::StrictMathPassthrough => ErrorType::Validation,
             Self::Render(e) => e.webgpu_error_type(),
             Self::RayTracing(e) => e.webgpu_error_type(),
         }

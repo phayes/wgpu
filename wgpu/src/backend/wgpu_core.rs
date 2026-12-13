@@ -1341,6 +1341,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                         .vertex
                         .compilation_options
                         .zero_initialize_workgroup_memory,
+                    metal_strict_math: desc.vertex.compilation_options.metal_strict_math,
                 },
                 buffers: Borrowed(&vertex_buffers),
             }),
@@ -1362,6 +1363,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                         zero_initialize_workgroup_memory: frag
                             .compilation_options
                             .zero_initialize_workgroup_memory,
+                        metal_strict_math: frag.compilation_options.metal_strict_math,
                     },
                     targets: Borrowed(frag.targets),
                 }
@@ -1410,6 +1412,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                             .mesh
                             .compilation_options
                             .zero_initialize_workgroup_memory,
+                        metal_strict_math: task.compilation_options.metal_strict_math,
                     },
                 }
             }),
@@ -1422,6 +1425,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                         .mesh
                         .compilation_options
                         .zero_initialize_workgroup_memory,
+                    metal_strict_math: desc.mesh.compilation_options.metal_strict_math,
                 },
             },
             layout: desc
@@ -1445,6 +1449,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                         zero_initialize_workgroup_memory: frag
                             .compilation_options
                             .zero_initialize_workgroup_memory,
+                        metal_strict_math: frag.compilation_options.metal_strict_math,
                     },
                     targets: Borrowed(frag.targets),
                 }
@@ -1487,6 +1492,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                 zero_initialize_workgroup_memory: desc
                     .compilation_options
                     .zero_initialize_workgroup_memory,
+                metal_strict_math: desc.compilation_options.metal_strict_math,
             },
             cache: desc
                 .cache
@@ -1522,6 +1528,7 @@ impl dispatch::DeviceInterface for CoreDevice {
                 zero_initialize_workgroup_memory: stage
                     .compilation_options
                     .zero_initialize_workgroup_memory,
+                metal_strict_math: stage.compilation_options.metal_strict_math,
             }
         }
 

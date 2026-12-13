@@ -844,6 +844,7 @@ impl<'a> IntoTrace for crate::pipeline::ProgrammableStageDescriptor<'a> {
             entry_point: self.entry_point,
             constants: self.constants,
             zero_initialize_workgroup_memory: self.zero_initialize_workgroup_memory,
+            metal_strict_math: self.metal_strict_math,
         }
     }
 }
@@ -1282,6 +1283,7 @@ fn owned_stage<SM>(
         entry_point: owned_label(&stage.entry_point),
         constants: stage.constants,
         zero_initialize_workgroup_memory: stage.zero_initialize_workgroup_memory,
+        metal_strict_math: stage.metal_strict_math,
     }
 }
 

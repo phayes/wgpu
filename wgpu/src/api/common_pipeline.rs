@@ -25,6 +25,16 @@ pub struct PipelineCompilationOptions<'a> {
     ///
     /// The default value is `true`.
     pub zero_initialize_workgroup_memory: bool,
+
+    /// Request safe arithmetic and precise single-precision math functions
+    /// when Metal compiles this stage from Naga. Defaults to `false`, which
+    /// leaves Metal's compiler defaults unchanged. On older systems without
+    /// separate controls, this disables `fastMathEnabled`.
+    ///
+    /// Other backends ignore this option. Metal passthrough modules are
+    /// already compiled and reject it. This does not guarantee identical
+    /// results across devices or change WGSL floating-point semantics.
+    pub metal_strict_math: bool,
 }
 
 impl PipelineCompilationOptions<'_> {
@@ -33,6 +43,7 @@ impl PipelineCompilationOptions<'_> {
         Self {
             constants: &[],
             zero_initialize_workgroup_memory: true,
+            metal_strict_math: false,
         }
     }
 }

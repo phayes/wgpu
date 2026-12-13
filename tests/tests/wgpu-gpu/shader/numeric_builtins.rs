@@ -6,6 +6,7 @@ use wgpu_test::{apply, gpu_test, GpuTestConfiguration, GpuTestInitializer, TestP
 pub fn all_tests(vec: &mut Vec<GpuTestInitializer>) {
     vec.extend([
         NUMERIC_BUILTINS,
+        METAL_STRICT_MATH,
         INT64_LITERALS,
         INT64_ATOMIC_MIN_MAX,
         INT64_ATOMIC_ALL_OPS,
@@ -60,6 +61,28 @@ static NUMERIC_BUILTINS: GpuTestConfiguration = GpuTestConfiguration::new()
             InputStorageType::Storage,
             create_numeric_builtin_test(),
         )
+    });
+
+#[apply(gpu_test!)]
+static METAL_STRICT_MATH: GpuTestConfiguration = GpuTestConfiguration::new()
+    .parameters(
+        TestParameters::default()
+            .skip(wgpu_test::FailureCase::backend(!wgpu::Backends::METAL))
+            .limits(Limits::downlevel_defaults())
+            .downlevel_flags(DownlevelFlags::COMPUTE_SHADERS),
+    )
+    .run_async(|ctx| {
+        // At 2^26, adding 1 rounds back to the original value.
+        // Reassociation could cancel the large terms first.
+        let mut test = ShaderTest::new(
+            "strict Metal arithmetic".into(),
+            "a: f32, b: f32".into(),
+            "output[0] = bitcast<u32>((input.a + input.b) - input.a);".into(),
+            &[67_108_864.0f32, 1.0],
+            &[0.0f32],
+        );
+        test.metal_strict_math = true;
+        shader_input_output_test(ctx, InputStorageType::Storage, vec![test])
     });
 
 /// Regression test for DXC truncating 64-bit integer literals and treating signed

@@ -93,6 +93,7 @@ struct ShaderTest {
     ///
     /// Defaults to Backends::empty().
     failures: Backends,
+    metal_strict_math: bool,
 }
 impl ShaderTest {
     fn default_comparison_function<O: bytemuck::Pod + Debug + PartialEq>(
@@ -162,6 +163,7 @@ impl ShaderTest {
             output_comparison_fn: Self::default_comparison_function::<O>,
             output_initialization: u32::MAX,
             failures: Backends::empty(),
+            metal_strict_math: false,
         }
     }
 
@@ -333,7 +335,10 @@ async fn shader_input_output_test(
                 layout: Some(&pll),
                 module: &sm,
                 entry_point: Some("cs_main"),
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    metal_strict_math: test.metal_strict_math,
+                    ..Default::default()
+                },
                 cache: None,
             });
 

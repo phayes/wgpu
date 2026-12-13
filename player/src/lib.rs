@@ -672,6 +672,7 @@ impl Player {
                 entry_point: desc.stage.entry_point,
                 constants: desc.stage.constants,
                 zero_initialize_workgroup_memory: desc.stage.zero_initialize_workgroup_memory,
+                metal_strict_math: desc.stage.metal_strict_math,
             },
             cache: desc.cache.map(|id| self.resolve_pipeline_cache_id(id)),
         }
@@ -693,6 +694,7 @@ impl Player {
                         zero_initialize_workgroup_memory: vertex_state
                             .stage
                             .zero_initialize_workgroup_memory,
+                        metal_strict_math: vertex_state.stage.metal_strict_math,
                     },
                     buffers: vertex_state.buffers,
                 })
@@ -706,6 +708,7 @@ impl Player {
                         zero_initialize_workgroup_memory: task
                             .stage
                             .zero_initialize_workgroup_memory,
+                        metal_strict_math: task.stage.metal_strict_math,
                     },
                 });
                 let resolved_mesh = wgc::pipeline::MeshState {
@@ -716,6 +719,7 @@ impl Player {
                         zero_initialize_workgroup_memory: mesh_state
                             .stage
                             .zero_initialize_workgroup_memory,
+                        metal_strict_math: mesh_state.stage.metal_strict_math,
                     },
                 };
                 wgc::pipeline::RenderPipelineVertexProcessor::Mesh(resolved_task, resolved_mesh)
@@ -732,6 +736,7 @@ impl Player {
                     zero_initialize_workgroup_memory: fragment_state
                         .stage
                         .zero_initialize_workgroup_memory,
+                    metal_strict_math: fragment_state.stage.metal_strict_math,
                 },
                 targets: fragment_state.targets,
             });
@@ -766,12 +771,14 @@ impl Player {
                 zero_initialize_workgroup_memory: desc
                     .ray_generation
                     .zero_initialize_workgroup_memory,
+                metal_strict_math: desc.ray_generation.metal_strict_math,
             },
             miss: wgc::pipeline::ProgrammableStageDescriptor {
                 module: self.resolve_shader_module_id(desc.miss.module),
                 entry_point: desc.miss.entry_point,
                 constants: desc.miss.constants,
                 zero_initialize_workgroup_memory: desc.miss.zero_initialize_workgroup_memory,
+                metal_strict_math: desc.miss.metal_strict_math,
             },
             intersections: desc
                 .intersections
@@ -787,6 +794,7 @@ impl Player {
                             constants: closest_hit.constants,
                             zero_initialize_workgroup_memory: closest_hit
                                 .zero_initialize_workgroup_memory,
+                            metal_strict_math: closest_hit.metal_strict_math,
                         },
                         any_hit: any_hit.map(|any_hit| {
                             wgc::pipeline::ProgrammableStageDescriptor {
@@ -795,6 +803,7 @@ impl Player {
                                 constants: any_hit.constants,
                                 zero_initialize_workgroup_memory: any_hit
                                     .zero_initialize_workgroup_memory,
+                                metal_strict_math: any_hit.metal_strict_math,
                             }
                         }),
                     },
